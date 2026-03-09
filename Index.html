@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LyriFlow - Setlist Fix</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --dark: #0f172a;
+            --light: #f8fafc;
+            --danger: #ef4444;
+            --accent: #fbbf24;
+            --success: #10b981;
+        }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; background: var(--light); color: var(--dark); }
+        header { 
+            background: var(--primary); color: white; padding: 1rem; text-align: center; 
+            position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .btn-home { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .container { padding: 1rem; max-width: 700px; margin: auto; }
+        .card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }
+        h3 { margin-top: 0; color: var(--primary); font-size: 1.1rem; }
+        input, textarea, select { width: 100%; padding: 0.8rem; margin: 0.5rem 0; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 1rem; }
+        .btn-main { background: var(--primary); color: white; border: none; padding: 1rem; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold; }
+        
+        .toolbar { display: flex; gap: 10px; margin-bottom: 1.5rem; }
+        .btn-toolbar { background: #64748b; color: white; border: none; padding: 0.8rem; border-radius: 8px; cursor: pointer; font-size: 0.9rem; flex: 1; font-weight: bold; }
+
+        .song-item { display: flex; align-items: center; border-bottom: 1px solid #f1f5f9; padding: 0.8rem 0; gap: 10px; }
+        .order-controls { display: flex; flex-direction: column; gap: 2px; }
+        .btn-order { background: #e2e8f0; border: none; border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 0.8rem; color: #475569; }
+        
+        .song-info { flex-grow: 1; cursor: pointer; }
+        .song-tag { font-size: 0.7rem; background: #e0e7ff; padding: 2px 6px; border-radius: 4px; color: var(--primary); font-weight: bold; margin-top: 4px; display: inline-block; }
+        .song-tone { background: #dbeafe; color: var(--primary); padding: 5px 8px; border-radius: 6px; font-weight: bold; min-width: 30px; text-align: center; }
+        
+        #teleprompter { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: #fff; z-index: 200; overflow-y: auto; padding-top: 45vh; }
+        #lyrics-wrapper { padding-bottom: 100vh; }
+        #lyrics-display { font-size: 2.8rem; line-height: 1.6; text-align: center; white-space: pre-wrap; padding: 0 25px; }
+        .controls-overlay { position: fixed; bottom: 30px; right: 20px; display: flex; flex-direction: column; gap: 12px; z-index: 300; }
+        .btn-round { width: 60px; height: 60px; border-radius: 50%; border: none; background: var(--primary); color: white; font-size: 1.5rem; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        .info-bar { position: fixed; top: 0; width: 100%; background: rgba(0,0,0,0.9); padding: 10px; text-align: center; z-index: 300; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; }
+        
+        .cat-manager { display: flex; gap: 5px; margin-bottom: 10px; }
+        .cat-chip { background: #f1f5f9; padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; display: flex; align-items: center; gap: 5px; }
+        .cat-chip button { border: none; background: none; color: red; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<header>
+    <button class="btn-home" onclick="goHome()">🏠 Início</button>
+    <h1 style="margin:0; font-size: 1rem;">LyriFlow Setlist</h1>
+    <div style="width:70px"></div>
+</header>
+
+<div class="container">
+    <div class="toolbar">
+        <button class="btn-toolbar" onclick="exportFullBackup()">📤 Exportar</button>
+        <button class="btn-toolbar" onclick="document.getElementById('importFile').click()">📥 Importar</button>
+        <input type="file" id="importFile" style="display:none" onchange="importFullBackup(event)" accept=".json">
+    </div>
+
+    <div class="card">
+        <h3>📂 Meus Repertórios</h3>
+        <div class="cat-manager">
+            <input type="text" id="newCatName" placeholder="Novo repertório..." style="margin:0">
+            <button onclick="addCategory()" style="width: auto; padding: 0 20px; background: var(--success); color:white; border:none; border-radius:8px; font-weight:bold;">+</button>
+        </div>
+        <div id="cat-list" style="display:flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;"></div>
+    </div>
+
+    <div class="card">
+        <h3>➕ Nova Música</h3>
+        <input type="text" id="title" placeholder="Título">
+        <input type="text" id="artist" placeholder="Artista">
+        <div style="display: flex; gap: 10px;">
+            <input type="text" id="tone" placeholder="Tom" style="flex:1">
+            <select id="categorySelect" style="flex:2"></select>
+        </div>
+        <textarea id="lyrics" rows="4" placeholder="Letra..."></textarea>
+        <button class="btn-main" onclick="addSong()">Salvar Música</button>
+    </div>
+
+    <div class="card">
+        <h3>📂 Ordem do Show</h3>
+        <select id="filterCategory" onchange="filterSongs()"></select>
+        <input type="text" id="searchInput" placeholder="🔍 Buscar nesta lista..." onkeyup="filterSongs()">
+        <div id="repertorio-list"></div>
+    </div>
+</div>
+
+<div id="teleprompter">
+    <div class="info-bar">
+        <button class="btn-home" onclick="closePlayer()">✕ Sair</button>
+        <div id="player-header"></div>
+        <span id="display-tone" style="color: var(--accent); font-weight: bold; border: 2px solid var(--accent); padding: 4px 10px; border-radius: 6px;"></span>
+    </div>
+    <div id="lyrics-wrapper"><div id="lyrics-display"></div></div>
+    <div class="controls-overlay">
+        <button class="btn-round" onclick="changeSpeed(0.5)">➕</button>
+        <button class="btn-round" id="play-btn" onclick="toggleScroll()">▶️</button>
+        <button class="btn-round" onclick="changeSpeed(-0.5)">➖</button>
+        <button class="btn-round" style="background:var(--success)" onclick="playNext()">⏭️</button>
+    </div>
+</div>
+
+<script>
+    const SONG_KEY = 'lyriflow_v12_songs';
+    const CAT_KEY = 'lyriflow_v12_cats';
+
+    let songs = JSON.parse(localStorage.getItem(SONG_KEY)) || [];
+    let categories = JSON.parse(localStorage.getItem(CAT_KEY)) || ["Geral"];
+    let currentSongsList = [];
+    let currentSongIndex = -1;
+    let scrollInterval, isScrolling = false, scrollSpeed = 2;
+
+    // Salva sem resetar o filtro visual
+    function silentSave() {
+        localStorage.setItem(SONG_KEY, JSON.stringify(songs));
+        localStorage.setItem(CAT_KEY, JSON.stringify(categories));
+        filterSongs(); // Apenas re-renderiza a lista atual
+    }
+
+    function renderCategories() {
+        document.getElementById('cat-list').innerHTML = categories.map(c => `<div class="cat-chip">${c} ${c!=='Geral' ? `<button onclick="deleteCategory('${c}')">✕</button>` : ''}</div>`).join('');
+        const options = categories.map(c => `<option value="${c}">${c}</option>`).join('');
+        document.getElementById('categorySelect').innerHTML = options;
+        const currentFilter = document.getElementById('filterCategory').value;
+        document.getElementById('filterCategory').innerHTML = `<option value="Todos">Todos os Repertórios</option>` + options;
+        if(currentFilter) document.getElementById('filterCategory').value = currentFilter;
+    }
+
+    function moveUp(index, event) {
+        event.stopPropagation();
+        if (index > 0) {
+            const songToMove = currentSongsList[index];
+            const songAbove = currentSongsList[index - 1];
+            const realIdx1 = songs.findIndex(s => s.id === songToMove.id);
+            const realIdx2 = songs.findIndex(s => s.id === songAbove.id);
+            [songs[realIdx1], songs[realIdx2]] = [songs[realIdx2], songs[realIdx1]];
+            silentSave();
+        }
+    }
+
+    function moveDown(index, event) {
+        event.stopPropagation();
+        if (index < currentSongsList.length - 1) {
+            const songToMove = currentSongsList[index];
+            const songBelow = currentSongsList[index + 1];
+            const realIdx1 = songs.findIndex(s => s.id === songToMove.id);
+            const realIdx2 = songs.findIndex(s => s.id === songBelow.id);
+            [songs[realIdx1], songs[realIdx2]] = [songs[realIdx2], songs[realIdx1]];
+            silentSave();
+        }
+    }
+
+    function filterSongs() {
+        const term = document.getElementById('searchInput').value.toLowerCase();
+        const cat = document.getElementById('filterCategory').value;
+        currentSongsList = songs.filter(s => (s.title.toLowerCase().includes(term) || s.artist.toLowerCase().includes(term)) && (cat === "Todos" || s.category === cat));
+        renderList();
+    }
+
+    function renderList() {
+        const listDiv = document.getElementById('repertorio-list');
+        listDiv.innerHTML = currentSongsList.map((s, index) => `
+            <div class="song-item">
+                <div class="order-controls">
+                    <button class="btn-order" onclick="moveUp(${index}, event)">▲</button>
+                    <button class="btn-order" onclick="moveDown(${index}, event)">▼</button>
+                </div>
+                <div class="song-info" onclick="openPlayerByIndex(${index})">
+                    <strong>${s.title}</strong><br><span class="song-tag">${s.category}</span>
+                </div>
+                <span class="song-tone">${s.tone}</span>
+                <button onclick="deleteSong(${s.id}, event)" style="border:none; background:none; cursor:pointer;">🗑️</button>
+            </div>
+        `).join('');
+    }
+
+    function addSong() {
+        const title = document.getElementById('title').value;
+        const lyrics = document.getElementById('lyrics').value;
+        if(!title || !lyrics) return alert("Preencha Título e Letra!");
+        songs.push({
+            title, artist: document.getElementById('artist').value || 'Desconhecido',
+            tone: document.getElementById('tone').value || '--',
+            category: document.getElementById('categorySelect').value,
+            lyrics: lyrics.trim(), id: Date.now()
+        });
+        silentSave();
+        ['title', 'artist', 'tone', 'lyrics'].forEach(id => document.getElementById(id).value = '');
+    }
+
+    function addCategory() {
+        const name = document.getElementById('newCatName').value.trim();
+        if(name && !categories.includes(name)) { 
+            categories.push(name); 
+            document.getElementById('newCatName').value = ''; 
+            renderCategories();
+            silentSave();
+        }
+    }
+
+    function deleteCategory(cat) {
+        if(confirm(`Excluir repertório "${cat}"?`)) {
+            categories = categories.filter(c => c !== cat);
+            songs.forEach(s => { if(s.category === cat) s.category = "Geral"; });
+            renderCategories();
+            silentSave();
+        }
+    }
+
+    function deleteSong(id, event) { 
+        event.stopPropagation();
+        if(confirm("Excluir música?")) { songs = songs.filter(s => s.id !== id); silentSave(); } 
+    }
+
+    function openPlayerByIndex(index) {
+        if (index < 0 || index >= currentSongsList.length) return;
+        currentSongIndex = index;
+        const s = currentSongsList[index];
+        document.getElementById('player-header').innerHTML = `<b>${s.title}</b><br><small>${s.artist}</small>`;
+        document.getElementById('display-tone').innerText = s.tone;
+        document.getElementById('lyrics-display').innerText = s.lyrics;
+        document.getElementById('teleprompter').style.display = 'block';
+        document.getElementById('teleprompter').scrollTop = 0;
+        if(isScrolling) stopScroll();
+    }
+
+    function playNext() { currentSongIndex < currentSongsList.length - 1 ? openPlayerByIndex(currentSongIndex + 1) : alert("Fim da setlist!"); }
+    function closePlayer() { stopScroll(); document.getElementById('teleprompter').style.display = 'none'; }
+    function toggleScroll() { isScrolling ? stopScroll() : startScroll(); }
+    function startScroll() {
+        isScrolling = true; document.getElementById('play-btn').innerText = '⏸️';
+        scrollInterval = setInterval(() => { document.getElementById('teleprompter').scrollBy(0, 1); }, 100 / scrollSpeed);
+    }
+    function stopScroll() { isScrolling = false; document.getElementById('play-btn').innerText = '▶️'; clearInterval(scrollInterval); }
+    function changeSpeed(delta) { scrollSpeed = Math.max(0.5, Math.min(10, scrollSpeed + delta)); if(isScrolling) { stopScroll(); startScroll(); } }
+    function goHome() { closePlayer(); window.scrollTo({ top: 0, behavior: 'smooth' }); filterSongs(); }
+
+    function exportFullBackup() {
+        const dataStr = JSON.stringify({songs, categories});
+        const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+        const link = document.createElement('a');
+        link.setAttribute('href', dataUri); link.setAttribute('download', 'lyriflow_backup.json'); link.click();
+    }
+
+    function importFullBackup(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                songs = data.songs || [];
+                categories = data.categories || ["Geral"];
+                renderCategories();
+                silentSave();
+                alert("Backup restaurado!");
+            } catch (err) { alert("Erro no arquivo!"); }
+        };
+        reader.readAsText(file);
+    }
+
+    renderCategories();
+    filterSongs();
+</script>
+</body>
+</html>
